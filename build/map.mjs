@@ -93,3 +93,33 @@ export function dotMap(box, proj, { step = 7, r = 2.4, fill = '#4f6f8f' } = {}) 
   }
   return `<g fill="${fill}">${out.join('')}</g>`;
 }
+
+/** The "where it happened" panel: filled land, a light sea, and a numbered pin per story (nudged apart). */
+export function mapPanel(x, y, w, h, stories, pin) {
+  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#fffdf8" stroke="#d4c9b4"/>`];
+  out.push(`<text x="${x + 10}" y="${y + 17}" font-family="Liberation Sans" font-weight="bold" font-size="11.5" fill="#b3261e" letter-spacing="0.8">WHERE IT HAPPENED · PINS 1–${stories.length}</text>`);
+  const box = { x: x + 8, y: y + 24, w: w - 16, h: h - 30 };
+  const view = { lon0: -170, lon1: 180, lat0: 80, lat1: -58 };
+  // keep degrees square: fit the window's aspect inside the box
+  const scale = Math.min(box.w / (view.lon1 - view.lon0), box.h / (view.lat0 - view.lat1));
+  const mw = scale * (view.lon1 - view.lon0);
+  const mh = scale * (view.lat0 - view.lat1);
+  const inner = { x: box.x + (box.w - mw) / 2, y: box.y + (box.h - mh) / 2, w: mw, h: mh };
+  const p = projection(inner, view);
+  out.push(`<rect x="${inner.x}" y="${inner.y}" width="${inner.w}" height="${inner.h}" rx="4" fill="#dbe9f1"/>`);
+  const paths = LAND.map((poly) => 'M' + poly.map(([lon, lat]) => `${p.x(lon).toFixed(1)} ${p.y(lat).toFixed(1)}`).join(' L') + ' Z');
+  out.push(`<path d="${paths.join(' ')}" fill="#d9c49a" stroke="#b9a273" stroke-width="0.6"/>`);
+  const placed = [];
+  for (const s of stories) {
+    let px = p.x(s.lon);
+    let py = p.y(s.lat);
+    for (let k = 0; k < 8 && placed.some(([qx, qy]) => Math.hypot(qx - px, qy - py) < 13); k++) {
+      const a = (k * Math.PI) / 4;
+      px = p.x(s.lon) + Math.cos(a) * 13;
+      py = p.y(s.lat) + Math.sin(a) * 13;
+    }
+    placed.push([px, py]);
+    out.push(pin(px, py, s.n, 7));
+  }
+  return out.join('');
+}
